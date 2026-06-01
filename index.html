@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>3B Çiftlik Simülasyonu</title> <!-- Tarayıcı sekmesinde görünecek başlık. -->
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+
+        #uiPanel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 350px;
+            max-height: 95vh;
+            overflow-y: auto;
+            background: rgba(255,255,255,0.9);
+            padding: 12px;
+            border-radius: 10px;
+            z-index: 10;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        #info {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.65);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            z-index: 10;
+            font-size: 13px;
+        }
+
+        #screenMessage {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,120,0,0.85);
+            color: white;
+            padding: 22px 35px;
+            border-radius: 14px;
+            font-size: 28px;
+            font-weight: bold;
+            z-index: 20;
+            display: none;
+            text-align: center;
+            white-space: pre-line;
+        }
+
+        input {
+            width: 200px;
+        }
+
+        /* Tamamlanan görevlerin üstünün çizilmesini sağlar. */
+        .taskDone {
+            text-decoration: line-through;
+            color: green;
+            font-weight: bold;
+        }
+
+        /* Görevler başlangıçta gizlenir. */
+        .taskItem {
+            display: none;
+            margin-bottom: 4px;
+        }
+
+        /* Aktif görev görünür olur ve pop animasyonu alır. */
+        .taskItem.active {
+            display: block;
+            animation: popTask 0.35s ease-out;
+        }
+
+        @keyframes popTask {
+            0% {
+                transform: scale(0.7);
+                opacity: 0;
+            }
+
+            80% {
+                transform: scale(1.08);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="screenMessage"></div> <!-- Oyun ekranının ortasında çıkan mesaj alanı. -->
+
+    <div id="uiPanel">
+        <b>3B Çiftlik Simülasyonu</b><br><br>
+
+        <!-- Kamyon kontrol tuşlarını gösterir. -->
+        <b>Kamyon:</b><br>
+        W / S: İleri - Geri<br>
+        A / D: Sağa - Sola Dönüş<br><br>
+
+        <label>Kamyon Dönüş Hızı:</label><br>
+        <input type="range" id="truckSpeedSlider" min="0.01" max="0.08" step="0.005" value="0.035"><br><br>
+
+        <!-- Kamera kontrollerini gösteren bilgi alanı. -->
+        <b>Kamera:</b><br>
+        Sol mouse: Kamerayı döndür<br>
+        Sağ mouse: Kamerayı taşı<br>
+        Mouse wheel: Yakınlaş / uzaklaş<br><br>
+
+        <!-- Saman balyası etkileşim talimatlarını gösterir. -->
+        <b>Saman Balyası:</b><br>
+        Balyaya tıkla: Seç / bırak<br>
+        Seçiliyken kamyona tıkla: Kamyona yükle<br><br>
+
+        <!-- Güneşin yay üzerindeki konumunu değiştiren slider. -->
+        <label>Güneş Konumu:</label><br>
+        <input type="range" id="sunPosition" min="0" max="180" step="1" value="70"><br><br>
+
+        <!-- Işık parlaklığını değiştiren slider. -->
+        <label>Işık Parlaklığı:</label><br>
+        <input type="range" id="lightPower" min="0" max="6" step="0.1" value="3">
+
+        <hr>
+
+        <b>GÖREVLER</b><br>
+
+        <!-- İlk görev başlangıçta aktif görünür. -->
+        <div id="taskHay" class="taskItem active">
+            Ahıra 1 büyük, 2 orta ve 1 küçük saman balyası götür.
+        </div>
+
+        <!-- Park görevi başlangıçta gizlidir, saman görevi bitince görünür. -->
+        <div id="taskParking" class="taskItem">
+            Kamyonu park alanına götür.
+        </div>
+
+        <!-- Sulama görevi başlangıçta gizlidir, park görevi bitince görünür. -->
+        <div id="taskWatering" class="taskItem">
+            Sürahiyi doldur ve ilgili alanları sula.
+        </div>
+
+        <hr>
+
+        <!-- Seçili saman balyasının boyut bilgisini gösteren panel. -->
+        <div id="baleInfoPanel" style="display:none;">
+            <b>Seçili Saman Balyası</b><br>
+            Boyut: <span id="baleSizeText">Orta</span><br>
+
+            <input type="range" id="baleSizeSlider" min="0" max="2" step="1" value="1">
+
+            <br>
+            <small>0: Küçük | 1: Orta | 2: Büyük</small>
+        </div>
+
+        <hr>
+
+        <!-- Sulama sürahisinin su miktarını gösteren panel. -->
+        <div id="wateringCanInfoPanel">
+            <b>Sulama Sürahisi</b><br>
+            Su Miktarı: <span id="wateringCanWaterText">Boş</span>
+        </div>
+    </div>
+
+    <!-- Oyuncuya o anki hedef hakkında bilgi veren alt mesaj. -->
+    <div id="info">
+        Ahırın önündeki işaretli alana kamyonla balyaları götür.
+    </div>
+
+    <!-- Three.js kütüphanesi projeye dahil edilir. -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+    <script src="utils/TextureFactory.js"></script>
+
+    <script src="core/InputManager.js"></script>
+    <script src="core/CameraController.js"></script>
+
+    <script src="objects/Environment.js"></script>
+    <script src="objects/Truck.js"></script>
+    <script src="objects/HayBale.js"></script>
+    <script src="objects/Barn.js"></script>
+    <script src="objects/ParkingArea.js"></script>
+    <script src="objects/WateringArea.js"></script>
+
+    <script src="systems/LightSystem.js"></script>
+    <script src="systems/CollisionSystem.js"></script>
+    <script src="systems/HayBaleInteractionSystem.js"></script>
+    <script src="systems/TaskSystem.js"></script>
+    <script src="systems/WateringSystem.js"></script>
+    <script src="systems/AudioSystem.js"></script>
+
+    <script src="ui/UIManager.js"></script>
+
+    <script src="main.js"></script>
+</body>
+</html>
